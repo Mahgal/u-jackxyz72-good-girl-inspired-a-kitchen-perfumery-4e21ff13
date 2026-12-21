@@ -1,12 +1,16 @@
 """Good Girl, Inspired: A Kitchen Perfumery Recipe.
 
-Draft thinking, kept with the entry. First draft listed notes without a total batch size, so the grams meant nothing.
-Revision (second pass) fixes a 30 g batch at about 10% oils, weights coffee heaviest for the opening, keeps every public note, and separates maceration from curing with a 24-hour patch test.
+Draft: notes listed without a batch size, so the grams meant
+nothing. Revision (second pass) fixes a 30 g batch at about 10% fragrance oils,
+weights coffee heaviest for the opening, keeps every public note
+(almond, coffee, tuberose, jasmine sambac, tonka bean, cacao,
+vanilla), and separates maceration from curing with a 24-hour
+patch test. Cosmetic-grade materials only; inspired-by, not the
+original, and never food extracts on skin.
 
-Gate: 1 to 1000 characters, one line. The audit layer
-(--selftest / --audit) re-derives length, anchors, word shape and a
-SHA-256 digest twice and demands identical results. No network, no
-clock, no randomness, standard library only.
+Gate: 1 to 1000 characters, one text. The audit layer (--selftest
+/ --audit) re-derives length, anchors, gram total and a SHA-256
+digest twice and demands identical results. Stdlib only.
 """
 
 import hashlib
@@ -14,9 +18,26 @@ import json
 import os
 import sys
 
-LINE = "Good Girl-inspired kitchen perfume (30 g, ~10% oils): perfumer's alcohol 27.0 g; fragrance oils/absolute dilutions: almond 0.45 g, coffee 0.60 g, tuberose 0.45 g, jasmine sambac 0.45 g, tonka bean 0.45 g, cacao 0.30 g, vanilla 0.30 g. Use cosmetic-grade materials only; never food extracts or undiluted absolutes on skin. 1) Weigh oils into a clean glass bottle. 2) Add half the alcohol, swirl until clear. 3) Add the rest, cap, shake 30 seconds. 4) Macerate in a dark cupboard 4 weeks, shaking daily week 1, then weekly; cure 2 more weeks before judging. 5) Chill 2 hours, paper-filter into a spray bottle if cloudy. Patch test: one spray on inner elbow, wait 24 hours; stop if redness/itching. Keep off face, broken skin and away from flame/children. Inspired-by only, not the original."
+LINE = (
+    "Good Girl-inspired kitchen perfume (30 g, ~10% oils): perfumer's "
+    "alcohol 27.0 g; fragrance oils/absolute dilutions: almond 0.45 g, "
+    "coffee 0.60 g, tuberose 0.45 g, jasmine sambac 0.45 g, tonka bean "
+    "0.45 g, cacao 0.30 g, vanilla 0.30 g. Use cosmetic-grade materials "
+    "only; never food extracts or undiluted absolutes on skin. 1) Weigh "
+    "oils into a clean glass bottle. 2) Add half the alcohol, swirl "
+    "until clear. 3) Add the rest, cap, shake 30 seconds. 4) Macerate "
+    "in a dark cupboard 4 weeks, shaking daily week 1, then weekly; "
+    "cure 2 more weeks before judging. 5) Chill 2 hours, paper-filter "
+    "into a spray bottle if cloudy. Patch test: one spray on inner "
+    "elbow, wait 24 hours; stop if redness/itching. Keep off face, "
+    "broken skin and away from flame/children. Inspired-by only, not "
+    "the original."
+)
 LIMIT = 1000
-ANCHORS = ('almond 0.45 g', 'coffee 0.60 g', 'tuberose', 'jasmine sambac', 'tonka bean', 'cacao', 'vanilla', 'Macerate', 'Patch test')
+ANCHORS = ("almond 0.45 g", "coffee 0.60 g", "tuberose",
+           "jasmine sambac", "tonka bean", "cacao", "vanilla",
+           "Macerate", "Patch test")
+GRAMS = (27.0, 0.45, 0.60, 0.45, 0.45, 0.45, 0.30, 0.30)
 
 
 def entry_line() -> str:
@@ -35,38 +56,20 @@ def digest(line: str) -> str:
     return hashlib.sha256(line.encode("utf-8")).hexdigest()[:16]
 
 
-def long_digest(line: str) -> str:
-    """Full SHA-256, for readers who want to verify by hand."""
-    return hashlib.sha256(line.encode("utf-8")).hexdigest()
-
-
 def word_stats(line: str) -> dict:
     """Word-level shape a human can sanity-check against the line."""
     words = line.split()
-    stripped = [w.strip(".,;:!?\"'—") for w in words]
-    lengths = [len(w) for w in stripped if w]
+    lengths = [len(w.strip(".,;:!?\"'—()")) for w in words]
     return {
         "words": len(words),
         "longest_word": max(lengths),
-        "shortest_word": min(lengths),
         "average_word_len": round(sum(lengths) / len(lengths), 2),
-        "unique_words": len({w.lower() for w in stripped if w}),
-    }
-
-
-def punctuation_profile(line: str) -> dict:
-    """Counts that show the line's rhythm at a glance."""
-    return {
-        "commas": line.count(","),
-        "periods": line.count("."),
-        "em_dashes": line.count("—"),
-        "colons": line.count(":"),
-        "question_marks": line.count("?"),
+        "unique_words": len({w.lower().strip(".,;:!?\"'—()") for w in words}),
     }
 
 
 def anchor_check(line: str) -> dict:
-    """Every load-bearing phrase must survive, in order."""
+    """Every public note and safety step must survive, in order."""
     positions = [line.index(a) for a in ANCHORS]
     return {"present": {a: (a in line) for a in ANCHORS},
             "in_order": positions == sorted(positions)}
@@ -79,11 +82,12 @@ def audit(line: str) -> dict:
         "limit": LIMIT,
         "headroom": LIMIT - len(line),
         "digest": digest(line),
-        "long_digest": long_digest(line),
+        "long_digest": hashlib.sha256(line.encode("utf-8")).hexdigest(),
         "utf8_bytes": len(line.encode("utf-8")),
+        "total_grams": round(sum(GRAMS), 2),
+        "oil_percent": round(100 * sum(GRAMS[1:]) / sum(GRAMS), 1),
     }
     report.update(word_stats(line))
-    report.update(punctuation_profile(line))
     report["anchors"] = anchor_check(line)
     return report
 
@@ -99,17 +103,14 @@ def selftest() -> int:
     second = entry_line()
     assert first == second, "entry_line is not deterministic"
     assert digest(first) == digest(second)
-    assert long_digest(first).startswith(digest(first))
     report_a = audit(first)
     report_b = audit(second)
     assert report_a == report_b, "audit is not deterministic"
     assert render_audit(report_a) == render_audit(report_b)
-    assert report_a["chars"] == len(first)
     assert report_a["headroom"] >= 0
-    assert all(report_a["anchors"]["present"].values()), "an anchor went missing"
-    assert report_a["anchors"]["in_order"], "anchors fell out of order"
-    payload = (first + "\n").encode("utf-8")
-    assert payload.decode("utf-8").rstrip("\n") == first
+    assert report_a["total_grams"] == 30.0
+    assert all(report_a["anchors"]["present"].values())
+    assert report_a["anchors"]["in_order"]
     print(f"selftest ok: {len(first)}/{LIMIT} chars, digest {digest(first)}")
     print(render_audit(report_a))
     return 0

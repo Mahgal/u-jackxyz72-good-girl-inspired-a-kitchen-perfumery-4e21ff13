@@ -1,7 +1,7 @@
 """Good Girl, Inspired: A Kitchen Perfumery Recipe.
 
 Draft thinking, kept with the entry. First draft listed notes without a total batch size, so the grams meant nothing.
-Revision fixes a 30 g batch at about 10% oils, weights coffee heaviest for the opening, keeps every public note, and separates maceration from curing with a 24-hour patch test.
+Revision (second pass) fixes a 30 g batch at about 10% oils, weights coffee heaviest for the opening, keeps every public note, and separates maceration from curing with a 24-hour patch test.
 
 Gate: 1 to 1000 characters, one line. The audit layer
 (--selftest / --audit) re-derives length, anchors, word shape and a
